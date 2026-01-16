@@ -7,6 +7,7 @@ High-performance image processing service built with FastAPI and Kafka. Processe
 - **Format Support**: JPG, PNG, GIF (including animated GIFs)
 - **Automatic Conversion**: PNG → JPG with transparency handling
 - **Smart Resizing**: Fits images within 640x640 while preserving aspect ratio
+- **Gifsicle Integration**: Professional GIF optimization with lossy compression
 - **Asynchronous Processing**: Kafka-based job queue with Redis state storage
 - **Parallel Workers**: Multi-process worker pool for concurrent image processing
 - **High Quality**: LANCZOS resampling with configurable JPEG quality (default: 85)
@@ -39,6 +40,7 @@ High-performance image processing service built with FastAPI and Kafka. Processe
 
 - Docker & Docker Compose
 - Python 3.12+ (for local development)
+- Gifsicle (pre-installed in Docker image; optional for local development)
 - 2GB+ RAM recommended
 
 ## Quick Start
@@ -152,6 +154,9 @@ DATA_DIR: /data
 MAX_UPLOAD_MB: 10              # Max upload size in megabytes
 MAX_PIXELS: 50000000           # Decompression bomb limit
 JPEG_QUALITY: 85               # JPEG quality (1-100)
+GIF_LOSSY: 30                  # Gifsicle lossy compression level (0-200, 30=balanced)
+GIF_MAX_WIDTH: 640             # Max GIF width in pixels
+GIF_MAX_HEIGHT: 640            # Max GIF height in pixels
 JOB_TTL_SECONDS: 3600          # Redis job TTL
 ```
 
@@ -165,6 +170,12 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Install dependencies
 uv sync
+
+# Optional: Install gifsicle for full test coverage
+# Ubuntu/Debian:
+sudo apt-get install gifsicle
+# macOS:
+brew install gifsicle
 
 # Run tests
 uv run pytest
@@ -185,13 +196,16 @@ fastapi-image-compressor/
 │   └── image_service/
 │       ├── api.py           # FastAPI application
 │       ├── config.py        # Settings and configuration
+│       ├── gifsicle.py      # Gifsicle CLI wrapper
 │       ├── image_ops.py     # Image processing logic
 │       ├── models.py        # Pydantic models
 │       ├── storage.py       # Redis operations
 │       └── worker/
 │           └── main.py      # Kafka consumer workers
 ├── tests/
-│   └── test_image_ops.py    # Unit tests
+│   ├── test_config.py       # Configuration tests
+│   ├── test_gifsicle.py     # Gifsicle integration tests
+│   └── test_image_ops.py    # Image processing tests
 ├── scripts/
 │   └── stress_test.py       # Load testing script
 ├── Dockerfile               # Container image
@@ -234,9 +248,19 @@ Latency (successful requests):
 | Input Format | Output Format | Processing |
 |-------------|---------------|------------|
 | PNG         | JPG           | Convert with white background for transparency |
-| JPG         | JPG           | Resize and recompress |
+| JPG         | JPG           | Resize and recompress with PIL |
 | GIF (static)| JPG           | Convert to static JPEG |
-| GIF (animated)| GIF         | Resize all frames, preserve animation |
+| GIF (animated)| GIF         | Resize and optimize with Gifsicle (lossy compression + frame optimization) |
+
+### GIF Processing with Gifsicle
+
+Animated GIFs are processed using [Gifsicle](https://www.lcdf.org/gifsicle/), a professional GIF optimizer:
+
+- **Lossy Compression**: Reduces file size by 40-60% with minimal quality loss (configurable via `GIF_LOSSY`)
+- **Frame Optimization**: Removes duplicate pixels between frames
+- **Palette Reduction**: Optimizes color palettes
+- **Resize Preservation**: Maintains animation smoothness during resize operations
+- **Better than PIL**: Produces smaller files with better quality compared to PIL-only processing
 
 ### Resize Behavior
 
@@ -325,28 +349,3 @@ docker compose logs worker | grep "assigned partitions"
 # Test Redis connectivity
 docker compose exec api redis-cli -h redis ping
 ```
-
-## Performance
-
-**Concurrency:** Handles 10-12 simultaneous requests efficiently
-**Worker Pool:** 11 processes (CPU count - 1)
-**Partitions:** 16 Kafka partitions for parallel distribution
-**Processing Time:** ~0.5-1.0s per image (depending on size)
-
-## Production Considerations
-
-1. **Resource Limits**: Set memory/CPU limits in docker-compose.yml
-2. **Volume Cleanup**: Implement periodic cleanup of old images
-3. **Monitoring**: Add Prometheus metrics for queue depth, processing time
-4. **Scaling**: Increase worker replicas for higher throughput
-5. **Security**: Add authentication, rate limiting, input validation
-6. **Logging**: Configure structured logging with log aggregation
-7. **Kafka Replication**: Use replication factor > 1 in production
-
-## License
-
-[Specify your license]
-
-## Contributing
-
-[Specify contribution guidelines]
