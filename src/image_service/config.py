@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     max_pixels: int = 50_000_000
     jpeg_quality: int = 85
     job_ttl_seconds: int = 3600
+    gif_lossy: int = 30
+    gif_max_width: int = 640
+    gif_max_height: int = 640
 
 
 settings = Settings()
