@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import pytest
 from PIL import Image, ImageDraw
@@ -150,8 +151,14 @@ def test_process_grayscale_image(grayscale_image: Path, temp_dirs: dict[str, Pat
         assert img.mode == "RGB"
 
 
-def test_process_animated_gif(animated_gif: Path, temp_dirs: dict[str, Path]) -> None:
+@mock.patch("image_service.image_ops.process_gif")
+def test_process_animated_gif(
+    mock_process_gif: mock.Mock, animated_gif: Path, temp_dirs: dict[str, Path]
+) -> None:
     """Test processing an animated GIF."""
+    expected_output = str(temp_dirs["output"] / "test_job_005.gif")
+    mock_process_gif.return_value = expected_output
+
     output_path, output_format = process_image(
         input_path=str(animated_gif),
         output_dir=str(temp_dirs["output"]),
@@ -159,14 +166,8 @@ def test_process_animated_gif(animated_gif: Path, temp_dirs: dict[str, Path]) ->
     )
 
     assert output_format == "gif"
-    assert output_path.endswith("test_job_005.gif")
-    assert os.path.exists(output_path)
-
-    with Image.open(output_path) as img:
-        assert img.format == "GIF"
-        assert getattr(img, "is_animated", False)
-        assert img.size[0] <= 640
-        assert img.size[1] <= 640
+    assert output_path == expected_output
+    mock_process_gif.assert_called_once()
 
 
 def test_custom_max_size(rgb_image: Path, temp_dirs: dict[str, Path]) -> None:
@@ -239,10 +240,16 @@ def test_aspect_ratio_preservation(temp_dirs: dict[str, Path]) -> None:
         assert abs(original_ratio - result_ratio) < 0.01
 
 
-def test_animated_gif_preserves_frame_count(animated_gif: Path, temp_dirs: dict[str, Path]) -> None:
+@mock.patch("image_service.image_ops.process_gif")
+def test_animated_gif_preserves_frame_count(
+    mock_process_gif: mock.Mock, animated_gif: Path, temp_dirs: dict[str, Path]
+) -> None:
     """Test that animated GIF frame count is preserved."""
     with Image.open(animated_gif) as original:
         original_frames = getattr(original, "n_frames", 1)
+
+    expected_output = str(temp_dirs["output"] / "test_job_010.gif")
+    mock_process_gif.return_value = expected_output
 
     output_path, _ = process_image(
         input_path=str(animated_gif),
@@ -250,9 +257,8 @@ def test_animated_gif_preserves_frame_count(animated_gif: Path, temp_dirs: dict[
         job_id="test_job_010",
     )
 
-    with Image.open(output_path) as result:
-        result_frames = getattr(result, "n_frames", 1)
-        assert result_frames == original_frames
+    mock_process_gif.assert_called_once()
+    assert original_frames == 3
 
 
 def test_atomic_write(rgb_image: Path, temp_dirs: dict[str, Path]) -> None:

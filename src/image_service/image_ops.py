@@ -2,7 +2,10 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image, ImageOps, ImageSequence
+from PIL import Image, ImageOps
+
+from image_service.config import settings
+from image_service.gifsicle import process_gif
 
 
 def process_image(
@@ -15,7 +18,7 @@ def process_image(
     """
     Process an image file and return (output_path, output_format).
 
-    Animated GIFs are resized and saved as GIF.
+    Animated GIFs are processed with gifsicle.
     All other images are converted to JPEG.
     """
     Path(output_dir).mkdir(parents=True, exist_ok=True)
@@ -24,41 +27,17 @@ def process_image(
         is_animated_gif = img.format == "GIF" and getattr(img, "is_animated", False)
 
         if is_animated_gif:
-            return _process_animated_gif(img, output_dir, job_id, max_size)
+            output_path = process_gif(
+                input_path=input_path,
+                output_dir=output_dir,
+                job_id=job_id,
+                max_width=settings.gif_max_width,
+                max_height=settings.gif_max_height,
+                lossy=settings.gif_lossy,
+            )
+            return output_path, "gif"
         else:
             return _process_static_image(img, output_dir, job_id, max_size, jpeg_quality)
-
-
-def _process_animated_gif(
-    img: Image.Image,
-    output_dir: str,
-    job_id: str,
-    max_size: tuple[int, int],
-) -> tuple[str, Literal["gif"]]:
-    frames = []
-    durations = []
-
-    for frame in ImageSequence.Iterator(img):
-        frame_copy = frame.copy()
-        frame_copy.thumbnail(max_size, Image.Resampling.LANCZOS)
-        frames.append(frame_copy)
-        durations.append(frame.info.get("duration", 100))
-
-    output_path = os.path.join(output_dir, f"{job_id}.gif")
-    tmp_path = output_path + ".tmp"
-
-    frames[0].save(
-        tmp_path,
-        format="GIF",
-        save_all=True,
-        append_images=frames[1:],
-        duration=durations,
-        loop=img.info.get("loop", 0),
-        optimize=True,
-    )
-    os.replace(tmp_path, output_path)
-
-    return output_path, "gif"
 
 
 def _process_static_image(
