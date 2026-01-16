@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 from typing import Any
 
@@ -6,6 +7,8 @@ import pytest
 from PIL import Image
 
 from image_service.gifsicle import GifsicleNotFoundError, validate_gifsicle
+
+GIFSICLE_AVAILABLE = shutil.which("gifsicle") is not None
 
 
 def test_validate_gifsicle_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -36,6 +39,7 @@ def test_validate_gifsicle_non_zero_returncode(monkeypatch: pytest.MonkeyPatch) 
         validate_gifsicle()
 
 
+@pytest.mark.skipif(not GIFSICLE_AVAILABLE, reason="gifsicle binary not available")
 def test_process_gif_resizes_and_optimizes() -> None:
     from image_service.gifsicle import process_gif
 
@@ -65,6 +69,7 @@ def test_process_gif_resizes_and_optimizes() -> None:
         assert output_size < original_size
 
 
+@pytest.mark.skipif(not GIFSICLE_AVAILABLE, reason="gifsicle binary not available")
 def test_process_gif_preserves_small_gif() -> None:
     from image_service.gifsicle import process_gif
 

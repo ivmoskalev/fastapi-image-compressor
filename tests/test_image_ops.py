@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 import pytest
@@ -251,7 +250,7 @@ def test_animated_gif_preserves_frame_count(
     expected_output = str(temp_dirs["output"] / "test_job_010.gif")
     mock_process_gif.return_value = expected_output
 
-    output_path, _ = process_image(
+    _, _ = process_image(
         input_path=str(animated_gif),
         output_dir=str(temp_dirs["output"]),
         job_id="test_job_010",
