@@ -5,7 +5,7 @@ import signal
 import time
 from types import FrameType
 
-from confluent_kafka import Consumer, KafkaError, KafkaException
+from confluent_kafka import Consumer, KafkaError, KafkaException, TopicPartition, OFFSET_END
 from redis import Redis
 
 from image_service.config import settings
@@ -28,7 +28,7 @@ def signal_handler(signum: int, frame: FrameType | None) -> None:
     shutdown_flag = True
 
 
-def worker_process(worker_id: int) -> None:
+def worker_process(worker_id: int, num_workers: int) -> None:
     global shutdown_flag
 
     signal.signal(signal.SIGTERM, signal_handler)
@@ -38,15 +38,24 @@ def worker_process(worker_id: int) -> None:
         {
             "bootstrap.servers": settings.kafka_bootstrap_servers,
             "group.id": "image-workers",
-            "auto.offset.reset": "earliest",
+            "auto.offset.reset": "latest",
             "enable.auto.commit": False,
         }
     )
-    consumer.subscribe([settings.kafka_topic])
+
+    partitions = [
+        TopicPartition(settings.kafka_topic, p, OFFSET_END)
+        for p in range(settings.kafka_partitions)
+        if p % num_workers == worker_id
+    ]
+    consumer.assign(partitions)
+
+    consumer.poll(timeout=1.0)
 
     redis_client = Redis.from_url(settings.redis_url)
 
-    logger.info(f"Worker {worker_id} started")
+    partition_nums = [p.partition for p in partitions]
+    logger.info(f"Worker {worker_id} started, assigned partitions: {partition_nums}")
 
     try:
         while not shutdown_flag:
@@ -142,7 +151,7 @@ def main() -> None:
 
     processes: list[mp.Process] = []
     for i in range(num_workers):
-        p = mp.Process(target=worker_process, args=(i,))
+        p = mp.Process(target=worker_process, args=(i, num_workers))
         p.start()
         processes.append(p)
 

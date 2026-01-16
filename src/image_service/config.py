@@ -6,6 +6,7 @@ class Settings(BaseSettings):
 
     kafka_bootstrap_servers: str = "kafka:9092"
     kafka_topic: str = "image.jobs"
+    kafka_partitions: int = 16
     redis_url: str = "redis://redis:6379/0"
     data_dir: str = "/data"
     max_upload_mb: int = 10
