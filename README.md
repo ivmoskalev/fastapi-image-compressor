@@ -77,7 +77,7 @@ curl -s http://localhost:8000/jobs/$JOB_ID/result -o processed_jpg.jpg
 echo "Saved to processed_jpg.jpg"
 
 # Test with animated GIF
-JOB_ID=$(curl -s -F "file=@test_images/dancing-banana.gif" \
+JOB_ID=$(curl -s -F "file=@test_images/Lights_Out_Large_GIF.gif" \
   http://localhost:8000/images/process | python3 -c "import sys,json; print(json.load(sys.stdin)['job_id'])")
 sleep 2
 curl -s http://localhost:8000/jobs/$JOB_ID/result -o processed_gif.gif
