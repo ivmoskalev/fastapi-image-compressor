@@ -45,26 +45,53 @@ High-performance image processing service built with FastAPI and Kafka. Processe
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/ivmoskalev/fastapi-image-compressor.git
 cd fastapi-image-compressor
 
 # Start all services
 docker compose up -d
 
-# Wait for services to be ready (~10 seconds)
-docker compose logs -f
+# Wait for services to be ready (~15 seconds)
+sleep 15
 
-# Upload an image
-curl -F "file=@your_image.jpg" http://localhost:8000/images/process
+# Test with PNG → JPG conversion
+JOB_ID=$(curl -s -F "file=@test_images/media_16ad2258cac6171d66942b13b8cd4839f0b6be6f3.png" \
+  http://localhost:8000/images/process | python3 -c "import sys,json; print(json.load(sys.stdin)['job_id'])")
+echo "Job ID: $JOB_ID"
 
-# Response: {"job_id":"550e8400-e29b-41d4-a716-446655440000"}
+# Wait for processing
+sleep 2
 
 # Check job status
-curl http://localhost:8000/jobs/550e8400-e29b-41d4-a716-446655440000
+curl -s http://localhost:8000/jobs/$JOB_ID | python3 -m json.tool
 
 # Download processed image
-curl http://localhost:8000/jobs/550e8400-e29b-41d4-a716-446655440000/result -o result.jpg
+curl -s http://localhost:8000/jobs/$JOB_ID/result -o processed_png.jpg
+echo "Saved to processed_png.jpg"
+
+# Test with large JPG compression
+JOB_ID=$(curl -s -F "file=@test_images/The_motherland_hears.jpg" \
+  http://localhost:8000/images/process | python3 -c "import sys,json; print(json.load(sys.stdin)['job_id'])")
+sleep 2
+curl -s http://localhost:8000/jobs/$JOB_ID/result -o processed_jpg.jpg
+echo "Saved to processed_jpg.jpg"
+
+# Test with animated GIF
+JOB_ID=$(curl -s -F "file=@test_images/dancing-banana.gif" \
+  http://localhost:8000/images/process | python3 -c "import sys,json; print(json.load(sys.stdin)['job_id'])")
+sleep 2
+curl -s http://localhost:8000/jobs/$JOB_ID/result -o processed_gif.gif
+echo "Saved to processed_gif.gif"
+
+# View processing stats
+ls -lh processed_*.{jpg,gif} test_images/
 ```
+
+**Expected behavior:**
+- PNG converted to JPG with transparency → white background
+- Large JPG resized to fit 640x640 box
+- Animated GIF preserved with all frames resized
+- Processing time: 0.5-1.0s per image
 
 ## API Endpoints
 
