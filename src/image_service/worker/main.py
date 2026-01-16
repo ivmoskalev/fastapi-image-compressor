@@ -5,10 +5,11 @@ import signal
 import time
 from types import FrameType
 
-from confluent_kafka import Consumer, KafkaError, KafkaException, TopicPartition, OFFSET_END
+from confluent_kafka import OFFSET_END, Consumer, KafkaError, KafkaException, TopicPartition
 from redis import Redis
 
 from image_service.config import settings
+from image_service.gifsicle import validate_gifsicle
 from image_service.image_ops import process_image
 from image_service.models import JobMessage, JobState
 from image_service.storage import get_job_state_sync, set_job_state_sync
@@ -144,6 +145,7 @@ def worker_process(worker_id: int, num_workers: int) -> None:
 
 
 def main() -> None:
+    validate_gifsicle()
     mp.set_start_method("spawn")
     num_workers = max(1, (os.cpu_count() or 2) - 1)
 
